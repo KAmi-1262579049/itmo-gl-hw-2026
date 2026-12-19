@@ -8,14 +8,16 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets OpenGLWidgets)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets OpenGLWidgets)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Widgets)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
+if(QT_VERSION_MAJOR EQUAL 6)
+    find_package(Qt6 REQUIRED COMPONENTS OpenGL OpenGLWidgets)
+endif()
 
 set(PROJECT_SOURCES
         main.cpp
         window.cpp
         window.h
-        textures/cat.jpg
 )
 
 add_executable(itmo-gl-hw-2026
@@ -26,4 +28,7 @@ add_executable(itmo-gl-hw-2026
     openglwidget.h openglwidget.cpp
 )
 
-target_link_libraries(itmo-gl-hw-2026 PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::OpenGLWidgets)
+target_link_libraries(itmo-gl-hw-2026 PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
+if(QT_VERSION_MAJOR EQUAL 6)
+    target_link_libraries(itmo-gl-hw-2026 PRIVATE Qt6::OpenGL Qt6::OpenGLWidgets)
+endif()

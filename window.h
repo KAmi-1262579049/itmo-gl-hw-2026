@@ -1,44 +1,38 @@
 #pragma once
 
 #include "openglwidget.h"
-
-#include <QElapsedTimer>
 #include <QOpenGLBuffer>
 #include <QOpenGLShaderProgram>
-#include <QOpenGLTexture>
 #include <QOpenGLVertexArrayObject>
-#include <QWindow>
+#include <QPointF>
+#include <memory>
 
 class Window : public OpenGLWidget
 {
     Q_OBJECT
-
 public:
     Window();
-    ~Window();
-
+    ~Window() override;
     void onInit() override;
     void onRender() override;
     void onResize(size_t width, size_t height) override;
-
+    void setIterations(int value);
+    void setPalette(int value);
+    void resetView();
+protected:
+    void wheelEvent(QWheelEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
 private:
-    QElapsedTimer timer_;
-    GLint colorUniform_ = -1;
-    float hue_ = 0;
-
-    GLint mvpUniform_ = -1;
-
-    QMatrix4x4 model_;
-    QMatrix4x4 view_;
-    QMatrix4x4 projection_;
-
-    QOpenGLBuffer vbo_{QOpenGLBuffer::Type::VertexBuffer};
-    QOpenGLBuffer ibo_{QOpenGLBuffer::Type::IndexBuffer};
+    QPointF offset(const QPointF &position, double span) const;
+    QPointF center_{-0.65, 0.0};
+    QPointF lastPosition_;
+    double span_ = 3.2;
+    int iterations_ = 200;
+    int palette_ = 0;
+    bool dragging_ = false;
+    QOpenGLBuffer vbo_{QOpenGLBuffer::VertexBuffer};
     QOpenGLVertexArrayObject vao_;
-
-    std::unique_ptr<QOpenGLTexture> texture_;
     std::unique_ptr<QOpenGLShaderProgram> program_;
-
-    bool animated_ = true;
-    bool сolorAnimated_ = animated_;
 };

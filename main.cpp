@@ -1,28 +1,47 @@
 #include "window.h"
-
 #include <QApplication>
 #include <QSurfaceFormat>
-
-constexpr auto g_sampels = 16;
-constexpr auto g_gl_major_version = 3;
-constexpr auto g_gl_minor_version = 3;
+#include <QWidget>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QSlider>
+#include <QLabel>
+#include <QPushButton>
 
 int main(int argc, char *argv[])
 {
-    // Create app and set attributes.
     QApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
-    QApplication a(argc, argv);
-
-    // Set default surface format.
     QSurfaceFormat format;
-    format.setSamples(g_sampels);
-    format.setVersion(g_gl_major_version, g_gl_minor_version);
+    format.setVersion(3, 3);
     format.setProfile(QSurfaceFormat::CoreProfile);
     QSurfaceFormat::setDefaultFormat(format);
-
-    Window window;
-    window.resize(640, 480);
-    window.show();
-
-    return a.exec();
+    QApplication app(argc, argv);
+    QWidget root;
+    root.setWindowTitle("Mandelbrot | ITMO HW1");
+    auto *layout = new QVBoxLayout(&root);
+    auto *view = new Window;
+    auto *controls = new QHBoxLayout;
+    auto *iterations = new QSlider(Qt::Horizontal);
+    iterations->setRange(20, 1000);
+    iterations->setValue(200);
+    auto *label = new QLabel("Iterations: 200");
+    controls->addWidget(label);
+    controls->addWidget(iterations, 1);
+    auto *palette = new QSlider(Qt::Horizontal);
+    palette->setRange(0, 100);
+    controls->addWidget(new QLabel("Palette"));
+    controls->addWidget(palette, 1);
+    auto *reset = new QPushButton("Reset view");
+    controls->addWidget(reset);
+    layout->addLayout(controls);
+    layout->addWidget(view, 1);
+    QObject::connect(iterations, &QSlider::valueChanged, view, &Window::setIterations);
+    QObject::connect(iterations, &QSlider::valueChanged, label, [label](int n) {
+        label->setText(QString("Iterations: %1").arg(n));
+    });
+    QObject::connect(palette, &QSlider::valueChanged, view, &Window::setPalette);
+    QObject::connect(reset, &QPushButton::clicked, view, &Window::resetView);
+    root.resize(1000, 700);
+    root.show();
+    return app.exec();
 }

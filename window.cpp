@@ -1,161 +1,121 @@
 #include "window.h"
-
-#include <QLabel>
-
-constexpr std::array<GLfloat, 21u> vertices = {
-    0.0f, 0.5f, 1.f,  0.f,  0.f,   0.5f, 1.0f, -0.5f, -0.5f, 0.f,  1.f,
-    0.f,  0.0f, 0.0f, 0.5f, -0.5f, 0.f,  0.f,  1.f,   1.0f,  0.0f,
-};
-
-constexpr std::array<GLuint, 3u> indices = {0, 1, 2};
+#include <QMouseEvent>
+#include <QWheelEvent>
+#include <QVector2D>
+#include <QDebug>
+#include <algorithm>
+#include <cmath>
 
 Window::Window()
 {
-    // Add label for FPS
-    auto* fpsLabel = new QLabel("FPS: 0", this);
-    fpsLabel->setStyleSheet("QLabel { color: white; }");
-    fpsLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
-    fpsLabel->adjustSize();
-    fpsLabel->move(0, 0);
-    fpsLabel->raise();
-
-    connect(this, &Window::fpsUpdated, [fpsLabel](double fps) {
-        fpsLabel->setText(QString("FPS: %1").arg(fps, 0, 'f', 0));
-        fpsLabel->adjustSize();
-    });
+    setCursor(Qt::OpenHandCursor);
 }
 
 Window::~Window()
 {
-    texture_.reset();
-    program_.reset();
+    if (context()) {
+        makeCurrent();
+        program_.reset();
+        vao_.destroy();
+        vbo_.destroy();
+        doneCurrent();
+    }
 }
 
 void Window::onInit()
 {
-    // Configure shaders
-    program_ = std::make_unique<QOpenGLShaderProgram>(this);
-    program_->addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/template.vs");
-    program_->addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/template.fs");
-    if (!program_->link()) {
-        qDebug() << "Ошибка линковки:" << program_->log();
+    glClearColor(0, 0, 0, 1);
+    program_ = std::make_unique<QOpenGLShaderProgram>();
+    if (!program_->addShaderFromSourceFile(QOpenGLShader::Vertex, ":/shaders/template.vs") ||
+        !program_->addShaderFromSourceFile(QOpenGLShader::Fragment, ":/shaders/template.fs") ||
+        !program_->link()) {
+        qCritical() << program_->log();
+        program_.reset();
+        return;
     }
-    program_->bind();
-
-    // Configure textures
-    texture_ = std::make_unique<QOpenGLTexture>(QImage(":/textures/cat.jpg"));
-    texture_->setMinMagFilters(QOpenGLTexture::Linear, QOpenGLTexture::Linear);
-    texture_->setWrapMode(QOpenGLTexture::WrapMode::Repeat);
-    program_->setUniformValue("tex_2d", 0);
-
-    // Configure uniforms
-    mvpUniform_ = program_->uniformLocation("mvp");
-    colorUniform_ = program_->uniformLocation("color");
-    program_->setUniformValue(colorUniform_, QColor::fromHsv(0, 0, 255));
-
-    // Create VAO object
+    const GLfloat vertices[] = {-1,-1, 1,-1, -1,1, 1,1};
     vao_.create();
     vao_.bind();
-
-    // Create VBO
     vbo_.create();
     vbo_.bind();
-    vbo_.setUsagePattern(QOpenGLBuffer::StaticDraw);
-    vbo_.allocate(vertices.data(), static_cast<int>(vertices.size() * sizeof(GLfloat)));
-
-    // Create IBO
-    ibo_.create();
-    ibo_.bind();
-    ibo_.setUsagePattern(QOpenGLBuffer::StaticDraw);
-    ibo_.allocate(indices.data(), static_cast<int>(indices.size() * sizeof(GLuint)));
-
-    // Bind attributes
+    vbo_.allocate(vertices, sizeof(vertices));
+    program_->bind();
     program_->enableAttributeArray(0);
-    program_->setAttributeBuffer(0, GL_FLOAT, 0, 2, static_cast<int>(7 * sizeof(GLfloat)));
-
-    program_->enableAttributeArray(1);
-    program_->setAttributeBuffer(1,
-                                 GL_FLOAT,
-                                 static_cast<int>(2 * sizeof(GLfloat)),
-                                 3,
-                                 static_cast<int>(7 * sizeof(GLfloat)));
-
-    program_->enableAttributeArray(2);
-    program_->setAttributeBuffer(2,
-                                 GL_FLOAT,
-                                 static_cast<int>(5 * sizeof(GLfloat)),
-                                 2,
-                                 static_cast<int>(7 * sizeof(GLfloat)));
-
-    // Release all
-    program_->release();
-
+    program_->setAttributeBuffer(0, GL_FLOAT, 0, 2, 2 * sizeof(GLfloat));
     vao_.release();
     vbo_.release();
-    ibo_.release();
-
-    // Start timer for animation (if needed)
-    timer_.start();
-
-    // Еnable depth test and face culling
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_CULL_FACE);
-
-    // Clear all FBO buffers
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    program_->release();
 }
 
 void Window::onRender()
 {
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    // Calculate MVP matrix
-    model_.setToIdentity();
-    model_.translate(0, 0, -1.5);
-    view_.setToIdentity();
-    const auto mvp = projection_ * view_ * model_;
-
-    // Bind shader program
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (!program_) return;
     program_->bind();
-
-    // Update uniform values
-    program_->setUniformValue(mvpUniform_, mvp);
-
-    if (animated_ && сolorAnimated_) {
-        const float dt = timer_.restart() / 1000.0f;
-        hue_ = std::fmod(hue_ + dt * (60.0f / 360.0f), 1.0f);
-        program_->setUniformValue(colorUniform_, QColor::fromHsvF(hue_, 1.0, 1.0));
-    }
-
-    // Add textures
-    glActiveTexture(GL_TEXTURE0);
-    texture_->bind();
-
-    // Bind VAO
+    program_->setUniformValue("center", QVector2D(center_));
+    program_->setUniformValue("span", float(span_));
+    program_->setUniformValue("aspect", float(width()) / std::max(1, height()));
+    program_->setUniformValue("iterations", iterations_);
+    program_->setUniformValue("palette", float(palette_) / 100.0f);
     vao_.bind();
-
-    // Draw
-    glDrawElements(GL_TRIANGLES, 3, GL_UNSIGNED_INT, nullptr);
-
-    // Release all
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     vao_.release();
     program_->release();
-    texture_->release();
-
-    if (animated_)
-        update();
 }
 
-void Window::onResize(const size_t width, const size_t height)
+void Window::onResize(size_t, size_t)
 {
-    // Configure viewport
-    glViewport(0, 0, static_cast<GLint>(width), static_cast<GLint>(height));
-
-    // Configure matrix
-    const auto aspect = static_cast<float>(width) / static_cast<float>(height);
-    const auto zNear = 0.1f;
-    const auto zFar = 100.0f;
-    const auto fov = 60.0f;
-    projection_.setToIdentity();
-    projection_.perspective(fov, aspect, zNear, zFar);
+    // QOpenGLWidget sets the framebuffer viewport before paintGL.
 }
+
+QPointF Window::offset(const QPointF &p, double span) const
+{
+    const double h = std::max(1, height());
+    return QPointF((p.x() - width() / 2.0) / h * span,
+                   (height() / 2.0 - p.y()) / h * span);
+}
+
+void Window::wheelEvent(QWheelEvent *event)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+    const QPointF p = event->position();
+#else
+    const QPointF p = event->posF();
+#endif
+    const double next = std::clamp(span_ * std::exp(-event->angleDelta().y() / 600.0), 0.0001, 20.0);
+    center_ += offset(p, span_) - offset(p, next);
+    span_ = next;
+    update();
+    event->accept();
+}
+
+void Window::mousePressEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton) {
+        dragging_ = true;
+        lastPosition_ = event->pos();
+        setCursor(Qt::ClosedHandCursor);
+        event->accept();
+    }
+}
+
+void Window::mouseMoveEvent(QMouseEvent *event)
+{
+    if (!dragging_) return;
+    const QPointF p = event->pos();
+    center_ += offset(lastPosition_, span_) - offset(p, span_);
+    lastPosition_ = p;
+    update();
+}
+
+void Window::mouseReleaseEvent(QMouseEvent *event)
+{
+    if (event->button() == Qt::LeftButton) {
+        dragging_ = false;
+        setCursor(Qt::OpenHandCursor);
+    }
+}
+
+void Window::setIterations(int value) { iterations_ = value; update(); }
+void Window::setPalette(int value) { palette_ = value; update(); }
+void Window::resetView() { center_ = QPointF(-0.65, 0); span_ = 3.2; update(); }
