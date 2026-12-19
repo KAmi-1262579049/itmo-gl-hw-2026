@@ -9,6 +9,9 @@
 #include <QWindow>
 #include "gltfloader_global.h"
 #include <limits>
+#include <vector>
+#include <map>
+#include <QMatrix4x4>
 
 class GLTFLOADER_EXPORT GltfModel : protected QOpenGLFunctions
 {

@@ -21,7 +21,7 @@ void GltfModel::onInit(QOpenGLShaderProgram &program)
     ibo_.allocate(indexData_.data(), static_cast<int>(indexData_.size()));
     vbo_.allocate(vertexData_.data(), static_cast<int>(vertexData_.size()));
 
-    int attributeIndex = 0;
+    
     for (const auto &[key, value] : attributeSettings_) {
         std::cout << "Attribute " << key << std::endl;
         std::cout << "  offset: " << value.offset << std::endl;
@@ -29,6 +29,8 @@ void GltfModel::onInit(QOpenGLShaderProgram &program)
         std::cout << "  componentCount: " << value.componentCount << std::endl;
         std::cout << "  componentType: " << value.componentType << std::endl;
 
+        int attributeIndex = key == "NORMAL" ? 0 : key == "POSITION" ? 1 : key == "COLOR_0" ? 2 : -1;
+        if (attributeIndex < 0) continue;
         program.enableAttributeArray(attributeIndex);
         program.setAttributeBuffer(attributeIndex,
                                    value.componentType,
@@ -36,7 +38,7 @@ void GltfModel::onInit(QOpenGLShaderProgram &program)
                                    value.componentCount,
                                    value.stride);
 
-        ++attributeIndex;
+        
     }
 
     trs_.setToIdentity();
@@ -46,7 +48,6 @@ void GltfModel::onInit(QOpenGLShaderProgram &program)
 
     vao_.release();
     vbo_.release();
-    ibo_.release();
 }
 
 void GltfModel::onRender(QOpenGLShaderProgram &program)
