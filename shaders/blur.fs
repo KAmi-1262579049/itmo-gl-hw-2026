@@ -1,0 +1,4 @@
+#version 330 core
+in vec2 uv;out float result;uniform sampler2D aoTex,depthTex,normalTex;uniform mat4 invProjection;uniform int blurRadius;uniform float depthSigma;
+float z(vec2 u){vec4 p=invProjection*vec4(u*2-1,texture(depthTex,u).r*2-1,1);return p.z/p.w;}
+void main(){if(texture(depthTex,uv).r>=1){result=1;return;}vec2 texel=1.0/vec2(textureSize(aoTex,0));float center=z(uv),sum=0,wSum=0;vec3 n=normalize(texture(normalTex,uv).xyz);for(int y=-8;y<=8;y++)for(int x=-8;x<=8;x++){if(abs(x)>blurRadius||abs(y)>blurRadius)continue;vec2 u=uv+vec2(x,y)*texel;if(texture(depthTex,u).r>=1)continue;float w=exp(-float(x*x+y*y)/max(1.0,float(blurRadius*blurRadius)))*exp(-abs(z(u)-center)/depthSigma)*pow(max(dot(n,normalize(texture(normalTex,u).xyz)),0),8);sum+=w*texture(aoTex,u).r;wSum+=w;}result=sum/max(wSum,0.00001);}

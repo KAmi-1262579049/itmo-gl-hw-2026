@@ -1,35 +1,18 @@
 #version 330 core
-
-in vec3 frag_norm;
-in vec3 frag_pos;
-
-uniform vec3 light_pos;
-uniform vec3 light_color;
-uniform vec3 view_pos;
-
-out vec4 out_col;
-
-void main() {
-        float ambient_strength = 0.4f;
-        float diffuse_strength = 0.3f;
-        float specular_strength = 0.3f;
-        vec3 frag_color = vec3(1.0, 1.0, 1.0);
-
-        vec3 ambient = ambient_strength * frag_color.rgb;
-
-        vec3 normal = normalize(frag_norm);
-        vec3 light_dir = normalize(light_pos - frag_pos);
-        vec3 view_dir = normalize(view_pos - frag_pos);
-
-        float diffuse_cosine = max(dot(normal, light_dir), 0.0);
-        vec3 diffuse = diffuse_strength * diffuse_cosine * mix(frag_color.rgb, light_color.rgb, 0.5);
-
-        float specular_power = 32;
-        vec3 reflect_dir = reflect(-light_dir, normal);
-        float reflection_cosine = max(dot(view_dir, reflect_dir), 0.0);
-        float specular_factor = pow(reflection_cosine, specular_power);
-        vec3 specular = specular_strength * specular_factor * light_color.rgb;
-
-        vec3 result = ambient + diffuse + specular;
-        out_col = vec4(result, 1.0f);
+in vec3 normalV;in vec3 positionV;in vec3 worldV;
+layout(location=0) out vec4 directColor;
+layout(location=1) out vec4 ambientColor;
+layout(location=2) out vec4 normalOut;
+in vec3 colorV;
+uniform bool useVertexColor;
+uniform vec3 color, lightDir, spotPos, spotDir;
+uniform float directional, spot, shininess, cone, morph;
+vec3 phong(vec3 base,vec3 N,vec3 L,vec3 V){float d=max(dot(N,L),0);float s=d>0?pow(max(dot(reflect(-L,N),V),0),shininess):0;return base*d+vec3(0.55)*s;}
+void main(){
+ vec3 N=normalize(normalV),V=normalize(-positionV),base=color;
+ if(useVertexColor) base=colorV;
+ vec3 delta=spotPos-positionV;float dist=length(delta);vec3 L=normalize(delta);
+ float c=smoothstep(cos(radians(cone)),cos(radians(cone*.75)),dot(-L,normalize(spotDir)));
+ directColor=vec4(phong(base,N,normalize(-lightDir),V)*directional*vec3(.78,.88,1.0)+phong(base,N,L,V)*spot*c/(1+.07*dist*dist)*vec3(1.0,.76,.48),1);
+ ambientColor=vec4(base*.30,1);normalOut=vec4(N,1);
 }

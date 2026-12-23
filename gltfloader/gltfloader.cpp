@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 
 #define TINYGLTF_COMPONENT_TYPE_BYTE (5120)
 #define TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE (5121)
@@ -117,25 +118,16 @@ void GltfLoader::loadMeshPrimitive(const tinygltf::Primitive& primitive, QMatrix
     accessor = model_.accessors[primitive.indices];
     data = getBufferView(accessor);
 
-    switch (accessor.componentType) {
-    case TINYGLTF_COMPONENT_TYPE_SHORT:
-    case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT: {
-        uint16_t* indices = reinterpret_cast<uint16_t*>(data.data());
-        for (size_t i = 0; i < accessor.count; ++i) {
-            indices[i] += vertexCount_;
-        }
-    }
-    case TINYGLTF_COMPONENT_TYPE_INT:
-    case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT: {
-        uint32_t* indices = reinterpret_cast<uint32_t*>(data.data());
-        for (size_t i = 0; i < accessor.count; ++i) {
-            indices[i] += vertexCount_;
-        }
-    }
-    }
-
     GltfModel::Node node = {trs, accessor.count, 0, indexData_.size()};
-    indexData_.insert(indexData_.end(), data.begin(), data.end());
+    for (size_t i = 0; i < accessor.count; ++i) {
+        uint32_t index = 0;
+        size_t bytes = getComponentSize(accessor.componentType);
+        if (bytes != 1 && bytes != 2 && bytes != 4) throw std::runtime_error("Unsupported index type");
+        std::memcpy(&index, data.data() + i * bytes, bytes);
+        index += static_cast<uint32_t>(vertexCount_);
+        const auto* ptr = reinterpret_cast<const unsigned char*>(&index);
+        indexData_.insert(indexData_.end(), ptr, ptr + sizeof(index));
+    }
 
     size_t vertexCount = 0;
     for (const auto& [name, ind] : primitive.attributes) {

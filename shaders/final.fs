@@ -1,0 +1,3 @@
+#version 330 core
+in vec2 uv;out vec4 frag;uniform sampler2D directTex,ambientTex,aoTex,depthTex,normalTex;uniform int mode;uniform bool enabled;uniform float strength;uniform mat4 invProjection;
+void main(){float d=texture(depthTex,uv).r,a=texture(aoTex,uv).r;if(mode==1){frag=vec4(vec3(a),1);return;}if(mode==2){vec4 p=invProjection*vec4(uv*2-1,d*2-1,1);frag=vec4(vec3(clamp(-p.z/p.w/30,0,1)),1);return;}if(mode==3){frag=vec4(texture(normalTex,uv).xyz*.5+.5,1);return;}if(d>=1){frag=vec4(mix(vec3(.025,.035,.055),vec3(.12,.16,.22),uv.y),1);return;}vec3 c=texture(directTex,uv).rgb+texture(ambientTex,uv).rgb*(enabled?pow(a,strength):1);frag=vec4(pow(clamp(c/(c+vec3(.65)),0,1),vec3(1.0/2.2)),1);}

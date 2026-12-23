@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core)
 
-add_library(gltfloader SHARED
+add_library(gltfloader STATIC
   gltfloader_global.h
   gltfloader.h
   gltfloader.cpp
@@ -25,6 +25,6 @@ target_include_directories(gltfloader PUBLIC
 )
 
 add_subdirectory(tinygltf)
-target_link_libraries(gltfloader PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::OpenGLWidgets tinygltf)
+target_link_libraries(gltfloader PRIVATE Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::OpenGL Qt${QT_VERSION_MAJOR}::OpenGLWidgets tinygltf)
 
 target_compile_definitions(gltfloader PRIVATE GLTFLOADER_LIBRARY)

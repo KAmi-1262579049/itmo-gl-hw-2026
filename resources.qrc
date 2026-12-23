@@ -1,9 +1,5 @@
-<RCC>
-    <qresource prefix="/">
-        <file>shaders/template.fs</file>
-        <file>shaders/template.vs</file>
-        <file>models/christmas_village.glb</file>
-        <file>models/coliseum.glb</file>
-        <file>models/portal_gun.glb</file>
-    </qresource>
-</RCC>
+<RCC><qresource prefix="/">
+<file>models/cube.glb</file><file>models/room.glb</file>
+<file>shaders/template.vs</file><file>shaders/template.fs</file>
+<file>shaders/fullscreen.vs</file><file>shaders/ssao.fs</file><file>shaders/blur.fs</file><file>shaders/final.fs</file>
+</qresource></RCC>
